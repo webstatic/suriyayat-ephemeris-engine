@@ -85,6 +85,8 @@ No network fetching happens in this Actor, so cost scales with charts, never wit
 
 ## Live visualisation
 
+**Live demo:** <https://webstatic.github.io/suriyayat-ephemeris-engine/suriyayat.html>
+
 [`suriyayat.html`](suriyayat.html) - one self-contained file, no build, no server: open it in a browser.
 It runs the **same treatise arithmetic** as `src/suriyayat.py`, ported to JavaScript, and draws the
 10 planets, the 12 rasi, the 27 nakshatras, the whole-sign houses and the anto-nata lagna in three.js,
