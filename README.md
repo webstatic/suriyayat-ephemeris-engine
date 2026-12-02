@@ -81,3 +81,17 @@ No network fetching happens in this Actor, so cost scales with charts, never wit
   }
 }
 ```
+
+
+## Live visualisation
+
+[`suriyayat.html`](suriyayat.html) - one self-contained file, no build, no server: open it in a browser.
+It runs the **same treatise arithmetic** as `src/suriyayat.py`, ported to JavaScript, and draws the
+10 planets, the 12 rasi, the 27 nakshatras, the whole-sign houses and the anto-nata lagna in three.js,
+animating the clock forward so the planets actually move.
+
+It also proves its own port: a **parity self-test** recomputes three golden charts (the published
+reference instant, the Moon apogee sign-fix anchor, and Songkran-day) and compares every planet position,
+nakshatra, navamsa, drekkana, house and calendar constant against the values this Actor's Python engine
+emits. On load it prints `PASS - 30 planet positions (30 exact)`; the same comparison runs offline in Node
+against the identical table.
