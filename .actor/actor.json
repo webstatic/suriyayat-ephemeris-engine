@@ -1,0 +1,19 @@
+{
+  "actorSpecification": 1,
+  "name": "suriyayat-ephemeris-engine",
+  "title": "Suriyayat Thai Ephemeris & Planet Positions (สุริยยาตร์)",
+  "description": "Deterministic Siamese Suriyayat (คัมภีร์สุริยยาตร์ & มานัตต์) ephemeris API: exact positions of all 10 classical planets, Lagna ascendant, Rasi, Navamsa, 27 Nakshatras & planetary dignities for any timestamp and coordinates. PPE $1.50/1k charts.",
+  "version": "0.1",
+  "buildTag": "latest",
+  "minMemoryMbytes": 256,
+  "defaultMemoryMbytes": 1024,
+  "maxMemoryMbytes": 4096,
+  "usesStandbyMode": false,
+  "dockerfile": "./Dockerfile",
+  "readme": "../README.md",
+  "input": "./input_schema.json",
+  "output": "./output_schema.json",
+  "storages": {
+    "dataset": "./dataset_schema.json"
+  }
+}
