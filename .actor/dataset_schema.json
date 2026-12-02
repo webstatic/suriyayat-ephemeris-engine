@@ -1,0 +1,103 @@
+{
+  "actorSpecification": 1,
+  "fields": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "type": "object",
+    "required": [
+      "input_timestamp",
+      "valid",
+      "planets"
+    ],
+    "properties": {
+      "input_timestamp": { "type": "string" },
+      "valid": { "type": "boolean" },
+      "ephemeris_time_iso": { "type": ["string", "null"] },
+      "latitude": { "type": "number" },
+      "longitude": { "type": "number" },
+      "chula_sakarat": { "type": ["integer", "null"] },
+      "buddhist_era": { "type": ["integer", "null"] },
+      "horakhun": { "type": ["integer", "null"] },
+      "suratin": { "type": ["integer", "null"] },
+      "kammajaphon": { "type": ["integer", "null"] },
+      "masaken": { "type": ["integer", "null"] },
+      "avoman": { "type": ["integer", "null"] },
+      "tithi": { "type": ["integer", "null"] },
+      "lunar_phase_th": { "type": ["string", "null"] },
+      "uchaphon": { "type": ["number", "null"] },
+      "manat_power": { "type": ["integer", "null"] },
+      "vara": { "type": ["integer", "null"] },
+      "vara_th": { "type": ["string", "null"] },
+      "lagna_total_arcmin": { "type": ["integer", "null"] },
+      "lagna_rasi_index": { "type": ["integer", "null"] },
+      "lagna_rasi_th": { "type": ["string", "null"] },
+      "lagna_rasi_en": { "type": ["string", "null"] },
+      "lagna_degree": { "type": ["integer", "null"] },
+      "lagna_arcmin": { "type": ["integer", "null"] },
+      "lagna_formatted": { "type": ["string", "null"] },
+      "lagna_navamsa": { "type": ["integer", "null"] },
+      "lagna_drekkana": { "type": ["integer", "null"] },
+      "lagna_nakshatra_index": { "type": ["integer", "null"] },
+      "lagna_nakshatra_th": { "type": ["string", "null"] },
+      "lagna_roek_group_th": { "type": ["string", "null"] },
+      "sun_formatted": { "type": ["string", "null"] },
+      "moon_formatted": { "type": ["string", "null"] },
+      "mars_formatted": { "type": ["string", "null"] },
+      "mercury_formatted": { "type": ["string", "null"] },
+      "jupiter_formatted": { "type": ["string", "null"] },
+      "venus_formatted": { "type": ["string", "null"] },
+      "saturn_formatted": { "type": ["string", "null"] },
+      "rahu_formatted": { "type": ["string", "null"] },
+      "ketu_formatted": { "type": ["string", "null"] },
+      "uranus_formatted": { "type": ["string", "null"] },
+      "planets": {
+        "type": "array",
+        "items": { "type": "object" }
+      },
+      "error": { "type": ["string", "null"] }
+    }
+  },
+  "views": {
+    "overview": {
+      "title": "Suriyayat Planetary Ephemeris & Lagna",
+      "transformation": {
+        "fields": [
+          "input_timestamp",
+          "chula_sakarat",
+          "lunar_phase_th",
+          "lagna_formatted",
+          "lagna_roek_group_th",
+          "sun_formatted",
+          "moon_formatted",
+          "mars_formatted",
+          "mercury_formatted",
+          "jupiter_formatted",
+          "venus_formatted",
+          "saturn_formatted",
+          "rahu_formatted",
+          "ketu_formatted",
+          "uranus_formatted"
+        ]
+      },
+      "display": {
+        "component": "table",
+        "properties": {
+          "input_timestamp": { "label": "Timestamp", "format": "text" },
+          "chula_sakarat": { "label": "จ.ศ. (CS)", "format": "number" },
+          "lunar_phase_th": { "label": "ดิถี (Lunar)", "format": "text" },
+          "lagna_formatted": { "label": "ลัคนา (Lagna)", "format": "text" },
+          "lagna_roek_group_th": { "label": "หมวดฤกษ์ลัคนา", "format": "text" },
+          "sun_formatted": { "label": "๑ อาทิตย์", "format": "text" },
+          "moon_formatted": { "label": "๒ จันทร์", "format": "text" },
+          "mars_formatted": { "label": "๓ อังคาร", "format": "text" },
+          "mercury_formatted": { "label": "๔ พุธ", "format": "text" },
+          "jupiter_formatted": { "label": "๕ พฤหัสบดี", "format": "text" },
+          "venus_formatted": { "label": "๖ ศุกร์", "format": "text" },
+          "saturn_formatted": { "label": "๗ เสาร์", "format": "text" },
+          "rahu_formatted": { "label": "๘ ราหู", "format": "text" },
+          "ketu_formatted": { "label": "๙ เกตุ", "format": "text" },
+          "uranus_formatted": { "label": "๐ มฤตยู", "format": "text" }
+        }
+      }
+    }
+  }
+}
