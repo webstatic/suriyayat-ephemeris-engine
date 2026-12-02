@@ -1,0 +1,1074 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Suriyayat 3D - คัมภีร์สุริยยาตร์ ephemeris visualizer</title>
+<style>
+  :root {
+    --bg: #05060a;
+    --panel: rgba(12, 16, 26, .82);
+    --line: #1e2a3f;
+    --fg: #dbe6f5;
+    --dim: #7e8ba3;
+    --gold: #e9b44c;
+    --teal: #35c9c0;
+    --red: #e8564f;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg);
+    font: 13px/1.45 "Segoe UI", "Leelawadee UI", Tahoma, system-ui, sans-serif; overflow: hidden; }
+  canvas { display: block; }
+  .panel { position: fixed; background: var(--panel); border: 1px solid var(--line);
+    border-radius: 10px; backdrop-filter: blur(8px); padding: 12px 14px; }
+  #left { position: fixed; top: 14px; left: 14px; width: 392px; display: flex;
+    flex-direction: column; gap: 10px; max-height: calc(100vh - 96px); overflow: auto; }
+  #title { max-width: none; position: static; }
+  #controls { width: auto; position: static; }
+  #title h1 { margin: 0 0 4px; font-size: 17px; letter-spacing: .2px; }
+  #title h1 .th { color: var(--gold); }
+  #title p { margin: 6px 0 0; color: var(--dim); }
+  #title a { color: var(--teal); text-decoration: none; }
+  #title a:hover { text-decoration: underline; }
+  #controls { padding: 12px 14px; }
+  #readout { top: 14px; right: 14px; width: 428px; max-height: calc(100vh - 28px); overflow: auto; }
+  .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 8px; }
+  .row:last-child { margin-bottom: 0; }
+  label { color: var(--dim); font-size: 12px; }
+  input, select, button { background: #0d1420; color: var(--fg); border: 1px solid var(--line);
+    border-radius: 6px; padding: 5px 7px; font: inherit; font-size: 12px; }
+  button { cursor: pointer; }
+  button:hover { border-color: var(--teal); }
+  button.on { border-color: var(--gold); color: var(--gold); }
+  input[type="datetime-local"] { width: 190px; }
+  input[type="number"] { width: 84px; }
+  .presets { display: flex; gap: 5px; flex-wrap: wrap; }
+  h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .9px; color: var(--dim);
+    margin: 0 0 8px; font-weight: 600; }
+  table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  th { text-align: left; font-weight: 600; color: var(--dim); font-size: 11px; padding: 3px 4px;
+    border-bottom: 1px solid var(--line); }
+  td { padding: 3px 4px; border-bottom: 1px solid #121a26; white-space: nowrap; }
+  tr.sel td { background: rgba(233, 180, 76, .13); }
+  td.num { text-align: right; }
+  .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px;
+    vertical-align: 1px; box-shadow: 0 0 7px currentColor; }
+  .cal { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px 10px; margin-bottom: 10px; }
+  .cal div { border-left: 2px solid var(--line); padding-left: 7px; }
+  .cal b { display: block; color: #fff; font-size: 13px; font-variant-numeric: tabular-nums; }
+  .cal span { color: var(--dim); font-size: 11px; }
+  #status { position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%);
+    display: flex; gap: 12px; align-items: center; font-size: 12px; }
+  #status .time { color: var(--gold); font-variant-numeric: tabular-nums; }
+  #selftest.ok { color: #48c777; }
+  #selftest.bad { color: var(--red); }
+  #hint { color: var(--dim); }
+  .foot { color: var(--dim); font-size: 11px; margin-top: 10px; border-top: 1px solid var(--line);
+    padding-top: 8px; }
+  .retro { color: var(--red); }
+  @media (max-width: 1100px) { #readout { display: none; } }
+</style>
+</head>
+<body>
+
+<div id="left">
+<div class="panel" id="title">
+  <h1>Suriyayat 3D <span class="th">คัมภีร์สุริยยาตร์</span></h1>
+  <p>Classical Siamese ephemeris - 10 planets to the arcminute, anto-nata lagna, 27 nakshatras.
+    A JavaScript port of <code>src/suriyayat.py</code> from
+    <a href="https://apify.com/mycelia/suriyayat-ephemeris-engine" target="_blank" rel="noopener">
+    mycelia/suriyayat-ephemeris-engine</a> (<code>$1.50</code>/1,000 charts, invalid timestamps free).</p>
+</div>
+
+<div class="panel" id="controls">
+  <h2>Time</h2>
+  <div class="row">
+    <input type="datetime-local" id="dateInput" step="1" lang="th">
+    <button id="playBtn" class="on">Pause</button>
+    <button id="reverseBtn">Reverse</button>
+    <button id="nowBtn" title="now">Now</button>
+  </div>
+  <div class="row presets">
+    <button data-dps="0.041667">1 h/s</button>
+    <button data-dps="0.5">12 h/s</button>
+    <button data-dps="1" class="on">1 d/s</button>
+    <button data-dps="7">1 wk/s</button>
+    <button data-dps="30">1 mo/s</button>
+  </div>
+  <h2 style="margin-top:12px">Engine options (same as the Actor input)</h2>
+  <div class="row">
+    <label>Standard
+      <select id="standard">
+        <option value="clock_as_given">clock_as_given</option>
+        <option value="bangkok_utc_642">bangkok_utc_642 (UTC+06:42)</option>
+      </select>
+    </label>
+    <label>Lat <input type="number" id="lat" value="13.7563" step="0.0001"></label>
+    <label>Lon <input type="number" id="lon" value="100.5018" step="0.0001"></label>
+  </div>
+  <div class="row">
+    <button id="trailBtn" class="on">Trails</button>
+    <button id="apogeeBtn" class="on">Apogee correction</button>
+    <button id="housesBtn" class="on">Houses</button>
+    <button id="nakBtn" class="on">Nakshatra ring</button>
+  </div>
+  <h2 style="margin-top:12px">Golden references</h2>
+  <div class="row presets" id="goldenBtns"></div>
+  <div class="foot">Positions come from the treatise arithmetic (solar anomaly + lunar-apogee
+    <em>uchaphon</em> subtracted + Manat manda/sighra), never from an external library. Mean Moon and the
+    corrected Moon are both drawn so the apogee step is visible.</div>
+</div>
+</div>
+
+<div class="panel" id="readout">
+  <h2>Chart (42 fields per timestamp, as the Actor emits)</h2>
+  <div class="cal" id="cal"></div>
+  <table id="ptable">
+    <thead><tr><th>planet</th><th>rasi</th><th class="num">deg</th><th class="num">arcmin</th>
+      <th>nakshatra</th><th class="num">nv</th><th class="num">house</th></tr></thead>
+    <tbody></tbody>
+  </table>
+  <div class="foot">Dignity (เกษตร / อุจจ์ / นิจ / มหาจักร /ราชาโชค) is in the Actor row; click a planet to
+    select it. Verified against the Actor's own golden positions by the self-test below.</div>
+</div>
+
+<div class="panel" id="status">
+  <span class="time" id="clock">--</span>
+  <button id="testBtn">Run parity self-test</button>
+  <span id="selftest">loading three.js from the CDN...</span>
+  <span id="hint">drag = orbit, scroll = zoom, click planet = select, double-click = follow</span>
+</div>
+
+<script>
+/* If the CDN import fails (offline), say so instead of leaving a blank canvas. */
+setTimeout(() => {
+  if (!window.__SY_READY) {
+    const el = document.getElementById("selftest");
+    if (el) { el.className = "bad"; el.textContent = "three.js did not load - this page needs network access to cdn.jsdelivr.net once per load."; }
+  }
+}, 8000);
+</script>
+
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.1/examples/jsm/"
+}}
+</script>
+
+<script>
+/* ===== ENGINE START (pure JS port of actors/suriyayat-ephemeris-engine/src/suriyayat.py) ===== */
+/* Every division/modulo is Python-faithful: // is floor division, % keeps the sign of the divisor.
+   Integer arcminutes throughout: 21,600' = 360 deg, 1,800' = 1 rasi, 800' = 1 nakshatra. */
+const SY = (() => {
+  const CIRCLE = 21600, HALF = 10800, QUAD = 5400, RASI_ARCMIN = 1800;
+  const pyDiv = (a, b) => Math.floor(a / b);
+  const pyMod = (a, b) => ((a % b) + b) % b;
+  /* Python's round() is banker's rounding; round() of .5 differs from JS Math.round. */
+  const pyRound = (x) => {
+    const f = Math.floor(x), r = x - f;
+    if (r > 0.5) return f + 1;
+    if (r < 0.5) return f;
+    return (f % 2 === 0) ? f : f + 1;
+  };
+  const pyRound2 = (x) => pyRound(x * 100) / 100;
+
+  const SUN_CHAYA = [35, 67, 94, 116, 129, 134];
+  const MOON_CHAYA = [77, 148, 209, 256, 286, 296];
+  const ANTONATI = [120, 96, 72, 120, 144, 168, 168, 144, 120, 72, 96, 120];
+
+  const RASI = [
+    ["เมษ", "Aries"], ["พฤษภ", "Taurus"], ["เมถุน", "Gemini"], ["กรกฎ", "C Cancer"],
+    ["สิงห์", "Leo"], ["กันย์", "Virgo"], ["ตุลย์", "Libra"], ["พิจิก", "Scorpio"],
+    ["ธนู", "Sagittarius"], ["มังกร", "Capricorn"], ["กุมภ์", "Aquarius"], ["มีน", "Pisces"],
+  ];
+  const VARA = ["เสาร์", "อาทิตย์", "จันทร์", "อังคาร", "พุธ", "พฤหัสบดี", "ศุกร์"];
+  const NAKSHATRA = [
+    "อัศวินี", "ภรณี", "กฤตติกา", "โรหิณี", "มฤคศิร", "อารทรา", "ปุนัพสุ", "ปุษยะ", "อาศเลษา",
+    "มาฆะ", "ปุพพผลคุณี", "อุตตรผลคุณี", "หัสตะ", "จิตรา", "สวาติ", "วิสาขา", "อนุราธา", "เชษฐา",
+    "มูละ", "ปุพษาฒ", "อุตตราษาฒ", "ศรวณะ", "ธนิษฐา", "ศตภิษัช", "ปุพพภัทรบท", "อุตตรภัทรบท", "เรวดี",
+  ];
+  const ROEK = ["ทลิทโทฤกษ์", "มหัทธโนฤกษ์", "โจโรฤกษ์", "ภูมิปาโลฤกษ์", "เทศาตรีฤกษ์",
+    "เทวีฤกษ์", "เพชฌฆาตฤกษ์", "ราชาฤกษ์", "สมโณฤกษ์"];
+
+  const KASET = { sun: [4], moon: [3], mars: [0, 7], mercury: [2, 5], jupiter: [8, 11],
+    venus: [1, 6], saturn: [9], rahu: [10] };
+  const UCH = { sun: 0, moon: 1, mars: 9, mercury: 5, jupiter: 3, venus: 11, saturn: 6, rahu: 7 };
+  const MAHAJAK = { sun: 3, moon: 0, mars: 4, mercury: 9, jupiter: 7, venus: 8, saturn: 1, rahu: 9 };
+  const RACHACHOK = { sun: 2, moon: 5, mars: 6, mercury: 4, jupiter: 0, venus: 4, saturn: 7, rahu: 6 };
+
+  function gregorianToJdn(year, month, day) {
+    const a = pyDiv(14 - month, 12);
+    const y = year + 4800 - a;
+    const m = month + 12 * a - 3;
+    return day + pyDiv(153 * m + 2, 5) + 365 * y + pyDiv(y, 4) - pyDiv(y, 100) + pyDiv(y, 400) - 32045;
+  }
+
+  function thaloengsokConstants(cs) {
+    const totalKamma = cs * 292207 + 373;
+    const horakhunTs = pyDiv(totalKamma, 800) + 1;
+    const kammajaphonTs = 800 - pyMod(totalKamma, 800);
+    const avomanNum = horakhunTs * 11 + 650;
+    const avomanQ = pyDiv(avomanNum, 692), avomanTs = pyMod(avomanNum, 692);
+    const sum = horakhunTs + avomanQ;
+    return {
+      cs, horakhunTs, kammajaphonTs, avomanTs,
+      masakenTs: pyDiv(sum, 30), tithiTs: pyMod(sum, 30),
+      uchaphonTs: pyMod(horakhunTs + 2611, 3232),
+    };
+  }
+
+  function interpChaya(anomaly, table, subtractFirstHalf) {
+    const rasi = pyDiv(pyMod(anomaly, CIRCLE), RASI_ARCMIN);
+    let phonKen;
+    if (rasi <= 2) phonKen = anomaly;
+    else if (rasi <= 5) phonKen = HALF - anomaly;
+    else if (rasi <= 8) phonKen = anomaly - HALF;
+    else phonKen = CIRCLE - anomaly;
+
+    let khan, bhujLip;
+    if (phonKen >= QUAD) { phonKen = QUAD; khan = 6; bhujLip = 0; }
+    else { khan = pyDiv(phonKen, 900); bhujLip = pyMod(phonKen, 900); }
+
+    let phala;
+    if (khan === 0) phala = pyDiv(table[0] * bhujLip, 900);
+    else if (khan >= 6) phala = table[5];
+    else {
+      const upper = table[khan - 1], lower = table[khan];
+      phala = upper + pyDiv((lower - upper) * bhujLip, 900);
+    }
+    if (subtractFirstHalf) return rasi <= 5 ? -phala : phala;
+    return rasi <= 5 ? phala : -phala;
+  }
+
+  function quadrantBhujKoti(diff) {
+    const d = pyMod(diff, CIRCLE);
+    const ken = pyDiv(d, RASI_ARCMIN);
+    if (ken <= 2) { const bhuj = d; return [bhuj, -1, QUAD - bhuj, 1]; }
+    if (ken <= 5) { const koti = d - QUAD; return [QUAD - koti, -1, koti, -1]; }
+    if (ken <= 8) { const bhuj = d - HALF; return [bhuj, 1, QUAD - bhuj, -1]; }
+    const koti = d - (HALF + QUAD);
+    return [QUAD - koti, 1, koti, 1];
+  }
+
+  function scaleWithShadow(arcmin) {
+    let r, rem;
+    if (arcmin >= QUAD) { r = 2; rem = RASI_ARCMIN; }
+    else { const a = Math.max(0, arcmin); r = pyDiv(a, RASI_ARCMIN); rem = pyMod(a, RASI_ARCMIN); }
+    const scaled = r === 0 ? rem * 8 : r === 1 ? 4 * 3600 + rem * 6 : 7 * 3600 + rem * 2;
+    return scaled + pyDiv(scaled, 60);
+  }
+
+  function atthathikamma(arcmin) {
+    const deg = pyDiv(arcmin, 60), rem = pyMod(arcmin, 60);
+    return deg + (rem >= 30 ? 1 : 0);
+  }
+
+  function manatPlanet(meanPlanet, meanRavi, uchani, chetArcmin, isInner, payatNum, payatDen) {
+    const mandaRef = isInner ? meanRavi : meanPlanet;
+    const [bhuj, bhujSign, koti, kotiSign] = quadrantBhujKoti(mandaRef - uchani);
+    const mandaAkson = scaleWithShadow(bhuj);
+    const kotiPhala = pyDiv(atthathikamma(scaleWithShadow(koti)), 2);
+    const phonHan = chetArcmin + (kotiSign > 0 ? kotiPhala : -kotiPhala);
+    const mandaPhala = pyDiv(mandaAkson * 60, phonHan);
+    const mandaSomphut = pyMod(mandaRef + bhujSign * mandaPhala, CIRCLE);
+
+    const sighraDiff = isInner ? (mandaSomphut - meanPlanet) : (mandaSomphut - meanRavi);
+    const [sBhuj, sBhujSign, sKoti, sKotiSign] = quadrantBhujKoti(sighraDiff);
+    const sBhujAkson = scaleWithShadow(sBhuj);
+    const sKotiAttha = atthathikamma(scaleWithShadow(sKoti));
+    const sighraPhala = pyDiv(atthathikamma(sBhujAkson), 3);
+
+    const payatDen2 = payatDen || 1;
+    const mandaPayat = payatDen2 === 1 ? payatNum : pyDiv(phonHan * payatNum, payatDen2);
+    const somphutPayat = mandaPayat + sighraPhala;
+    const sighraHan = somphutPayat + (sKotiSign > 0 ? sKotiAttha : -sKotiAttha);
+    const mahaPhala = pyDiv(sBhujAkson * 60, sighraHan);
+    return pyMod(mandaSomphut + sBhujSign * mahaPhala, CIRCLE);
+  }
+
+  function formatPos(arcmin) {
+    const norm = pyMod(arcmin, CIRCLE);
+    const rasiIndex = pyDiv(norm, RASI_ARCMIN);
+    const within = pyMod(norm, RASI_ARCMIN);
+    const degree = pyDiv(within, 60), arc = pyMod(within, 60);
+    const [rasiTh, rasiEn] = RASI[rasiIndex];
+    const [nakIdx, nakRem] = [pyDiv(norm, 800), pyMod(norm, 800)];
+    return {
+      totalArcmin: norm, rasiIndex, rasiTh, rasiEn, degree, arcmin: arc,
+      formatted: `${rasiTh} (${rasiIndex}) ${String(degree).padStart(2, "0")}°${String(arc).padStart(2, "0")}'`,
+      navamsa: pyDiv(within, 200) + 1,
+      drekkana: pyDiv(within, 600) + 1,
+      nakshatraIndex: nakIdx + 1,
+      nakshatraTh: NAKSHATRA[nakIdx],
+      nakshatraNathi: pyDiv(nakRem * 3, 40),
+      roekGroupTh: ROEK[nakIdx % 9],
+    };
+  }
+
+  function dignity(key, rasiIndex) {
+    const out = [];
+    const kaset = KASET[key];
+    if (kaset) {
+      if (kaset.includes(rasiIndex)) out.push("เกษตร");
+      else if (kaset.some((r) => pyMod(r + 6, 12) === rasiIndex)) out.push("ประ");
+    }
+    const uch = UCH[key];
+    if (uch !== undefined) {
+      if (rasiIndex === uch) out.push("อุจจ์");
+      else if (pyMod(uch + 6, 12) === rasiIndex) out.push("นิจ");
+    }
+    if (MAHAJAK[key] === rasiIndex) out.push("มหาจักร");
+    if (RACHACHOK[key] === rasiIndex) out.push("ราชาโชค");
+    return out.length ? out.join("/") : null;
+  }
+
+  function lagnaAntonati(sunArcmin, minutesAfterSunrise) {
+    const sunNorm = pyMod(sunArcmin, CIRCLE);
+    let curRasi = pyDiv(sunNorm, RASI_ARCMIN);
+    const withinSun = pyMod(sunNorm, RASI_ARCMIN);
+    const rasiMins = ANTONATI[curRasi];
+    const remMinsInStart = ((RASI_ARCMIN - withinSun) / RASI_ARCMIN) * rasiMins;
+
+    let left = pyMod(minutesAfterSunrise, 1440);
+    if (left < remMinsInStart) {
+      return pyMod(sunNorm + Math.trunc((left / rasiMins) * RASI_ARCMIN), CIRCLE);
+    }
+    left -= remMinsInStart;
+    curRasi = pyMod(curRasi + 1, 12);
+    for (let i = 0; i < 12; i++) {
+      const dur = ANTONATI[curRasi];
+      if (left < dur) {
+        return pyMod(curRasi * RASI_ARCMIN + Math.trunc((left / dur) * RASI_ARCMIN), CIRCLE);
+      }
+      left -= dur;
+      curRasi = pyMod(curRasi + 1, 12);
+    }
+    return sunNorm;
+  }
+
+  /* parts = {y, mo, d, hh, mm, ss, ms} - civil wall clock in the requested standard. */
+  function computeChart(parts, opts) {
+    const standard = (opts && opts.timeStandard) || "clock_as_given";
+    const latitude = (opts && opts.latitude) ?? 13.7563;
+    const longitude = (opts && opts.longitude) ?? 100.5018;
+    const adjust = opts && opts.adjustLocalLongitude !== undefined ? !!opts.adjustLocalLongitude : true;
+
+    /* bangkok_utc_642: the naive clock is +07:00 Thailand, then expressed on the historical
+       Bangkok meridian +06:42 - i.e. the same instant, wall clock minus 18 minutes. */
+    let t = Date.UTC(parts.y, parts.mo - 1, parts.d, parts.hh, parts.mm, parts.ss, parts.ms || 0);
+    if (standard === "bangkok_utc_642") t -= 18 * 60 * 1000;
+    const eph = new Date(t);
+    const y = eph.getUTCFullYear(), mo = eph.getUTCMonth() + 1, d = eph.getUTCDate();
+    const secOfDay = eph.getUTCHours() * 3600 + eph.getUTCMinutes() * 60 + eph.getUTCSeconds()
+      + eph.getUTCMilliseconds() / 1000;
+
+    const jdn = gregorianToJdn(y, mo, d);
+    const hExact = (jdn - 1954168) + secOfDay / 86400;
+
+    let cs = y - 638;
+    let ts = thaloengsokConstants(cs);
+    if (hExact < ts.horakhunTs) { cs -= 1; ts = thaloengsokConstants(cs); }
+
+    const deltaDays = hExact - ts.horakhunTs;
+    const suratin = Math.trunc(deltaDays) + 1;
+    const horakhun = ts.horakhunTs + suratin;
+    const kammajaphon = pyRound(deltaDays * 800) + ts.kammajaphonTs;
+    const avomanTotal = pyRound(deltaDays * 703) + ts.avomanTs;
+    const avomanQ = pyDiv(avomanTotal, 692), avoman = pyMod(avomanTotal, 692);
+    const masakenSum = avomanQ + ts.tithiTs;
+    const masaken = ts.masakenTs + pyDiv(masakenSum, 30);
+    const tithiRaw = pyMod(masakenSum, 30);
+    const uchaphon = pyRound2(pyMod(ts.uchaphonTs + deltaDays, 3232));
+    const vara = pyMod(horakhun, 7);
+
+    const tithi = tithiRaw === 0 ? 30 : tithiRaw;
+    const lunarPhaseTh = tithi <= 15 ? `ขึ้น ${tithi} ค่ำ` : `แรม ${tithi - 15} ค่ำ`;
+
+    /* Sun */
+    const sunKamma = pyMod(kammajaphon, 292207);
+    const sRasi = pyDiv(sunKamma, 24350), rem1 = pyMod(sunKamma, 24350);
+    const sDeg = pyDiv(rem1, 811), rem2 = pyMod(rem1, 811);
+    const sMin = pyDiv(rem2, 14);
+    const meanSun = pyMod(sRasi * RASI_ARCMIN + sDeg * 60 + sMin - 3, CIRCLE);
+    const sunTrue = pyMod(meanSun + interpChaya(pyMod(meanSun - 4800, CIRCLE), SUN_CHAYA, true), CIRCLE);
+
+    /* Moon - apogee correction SUBTRACTED (the sign is what the parity audit caught) */
+    const avLip = pyDiv(avoman, 25) + avoman;
+    const tithiRasi = pyDiv(tithi * 12, 30), tithiDeg = pyMod(tithi * 12, 30);
+    const meanMoon = pyMod(avLip + tithiRasi * RASI_ARCMIN + tithiDeg * 60 - 40 + meanSun, CIRCLE);
+
+    const uch3 = uchaphon * 3.0;
+    const uRasi = Math.floor(uch3 / 808.0);
+    const uRem1 = (uch3 - uRasi * 808.0) * 30.0;
+    const uDeg = Math.floor(uRem1 / 808.0);
+    const uRem2 = (uRem1 - uDeg * 808.0) * 60.0;
+    const uMin = Math.floor(uRem2 / 808.0);
+    const meanUch = pyMod(uRasi * RASI_ARCMIN + uDeg * 60 + uMin + 2, CIRCLE);
+    const uchWiset = pyMod(meanMoon - meanUch, CIRCLE);
+    const moonChaya = interpChaya(uchWiset, MOON_CHAYA, false);
+    const moonTrue = pyMod(meanMoon - moonChaya, CIRCLE);
+
+    const meanRavi = pyMod(meanSun - 23, CIRCLE);
+    const manatPower = (cs - 610) * CIRCLE + meanRavi;
+
+    const marsMean = pyMod(pyDiv(manatPower, 2) + pyDiv(manatPower * 16, 505) + 5420, CIRCLE);
+    const mercuryMean = pyMod(manatPower * 4 + pyDiv(manatPower * 7, 46) + 10642, CIRCLE);
+    const jupiterMean = pyMod(pyDiv(manatPower, 12) + pyDiv(manatPower, 1032) + 14297, CIRCLE);
+    const venusMean = pyMod(pyDiv(manatPower * 10, 6) - pyDiv(manatPower * 10, 243) + 10944, CIRCLE);
+    const saturnMean = pyMod(pyDiv(manatPower, 30) + pyDiv(manatPower * 6, 10000) + 11944, CIRCLE);
+    const uranusMean = pyMod(pyDiv(manatPower, 84) + pyDiv(manatPower, 7224) + 16277, CIRCLE);
+
+    /* Manat manda (slow) + sighra (fast) corrections, exactly as _compute_manat_planet() */
+    const marsTrue = manatPlanet(marsMean, meanRavi, 7620, 2700, false, 4, 15);
+    const mercuryTrue = manatPlanet(mercuryMean, meanRavi, 13200, 6000, true, 1260, 1);
+    const jupiterTrue = manatPlanet(jupiterMean, meanRavi, 10320, 5520, false, 3, 7);
+    const venusTrue = manatPlanet(venusMean, meanRavi, 4800, 19200, true, 660, 1);
+    const saturnTrue = manatPlanet(saturnMean, meanRavi, 14820, 3780, false, 7, 6);
+    const uranusTrue = manatPlanet(uranusMean, meanRavi, 7440, 38640, false, 3, 7);
+
+    const rahuMean = pyMod(pyDiv(manatPower, 20) + pyDiv(manatPower, 265), CIRCLE);
+    const rahuTrue = pyMod(15150 - rahuMean, CIRCLE);
+
+    const ketuRem = pyMod(horakhun - 1 - 344, 679);
+    const kRasi = pyDiv(ketuRem * 12, 679), kRem1 = pyMod(ketuRem * 12, 679);
+    const kDeg = pyDiv(kRem1 * 30, 679), kRem2 = pyMod(kRem1 * 30, 679);
+    const kMin = pyDiv(kRem2 * 60, 679);
+    const ketuMean = pyMod(kRasi * RASI_ARCMIN + kDeg * 60 + kMin, CIRCLE);
+    const ketuTrue = pyMod(CIRCLE - ketuMean, CIRCLE);
+
+    const lonShift = adjust ? (Number(longitude) - 100.5) * 4.0 : 0.0;
+    const localMins = secOfDay / 60.0 + lonShift;
+    const lagnaArcmin = lagnaAntonati(sunTrue, pyMod(localMins - 360.0, 1440.0));
+    const lagna = formatPos(lagnaArcmin);
+
+    const spec = [
+      ["1", "sun", "อาทิตย์", "Sun", sunTrue],
+      ["2", "moon", "จันทร์", "Moon", moonTrue],
+      ["3", "mars", "อังคาร", "Mars", marsTrue],
+      ["4", "mercury", "พุธ", "Mercury", mercuryTrue],
+      ["5", "jupiter", "พฤหัสบดี", "Jupiter", jupiterTrue],
+      ["6", "venus", "ศุกร์", "Venus", venusTrue],
+      ["7", "saturn", "เสาร์", "Saturn", saturnTrue],
+      ["8", "rahu", "ราหู", "Rahu", rahuTrue],
+      ["9", "ketu", "เกตุ", "Ketu", ketuTrue],
+      ["0", "uranus", "มฤตยู", "Uranus", uranusTrue],
+    ];
+    const planets = spec.map(([code, key, nameTh, nameEn, arc]) => {
+      const p = formatPos(arc);
+      return { ...p, code, key, nameTh, nameEn,
+        houseFromLagna: pyMod(p.rasiIndex - lagna.rasiIndex, 12) + 1,
+        dignityTh: dignity(key, p.rasiIndex) };
+    });
+
+    return {
+      valid: true, standard, latitude, longitude, ephemerisIso: eph.toISOString().slice(0, 19).replace("T", " "),
+      chulaSakarat: cs, buddhistEra: y + 543, horakhun, suratin, kammajaphon, masaken, avoman,
+      tithi, lunarPhaseTh, uchaphon, manatPower, vara, varaTh: VARA[vara],
+      meanMoon, meanUchaphon: meanUch, moonChaya,
+      lagna, planets,
+    };
+  }
+
+  function partsFromMs(ms) {
+    const d = new Date(ms);
+    return { y: d.getUTCFullYear(), mo: d.getUTCMonth() + 1, d: d.getUTCDate(),
+      hh: d.getUTCHours(), mm: d.getUTCMinutes(), ss: d.getUTCSeconds(), ms: d.getUTCMilliseconds() };
+  }
+  const msFromParts = (p) => Date.UTC(p.y, p.mo - 1, p.d, p.hh, p.mm, p.ss, p.ms || 0);
+
+  return { computeChart, partsFromMs, msFromParts, formatPos, CIRCLE, RASI, NAKSHATRA, RASI_ARCMIN };
+})();
+/* ===== ENGINE END ===== */
+
+/* Golden charts, produced by the Python engine (src/suriyayat.py) via its own compute_suriyayat_chart. */
+const GOLDEN = {
+  "2026-12-02T00:00:00": {"chula_sakarat":1388,"horakhun":507210,"suratin":230,"kammajaphon":183511,"masaken":17175,"avoman":353,"tithi":22,"vara":4,"uchaphon":2396.0,"manat_power":16818340,"lagna_total_arcmin":9504,"lagna_nakshatra_index":12,"planets":[{"key":"sun","total_arcmin":13489,"rasi_index":7,"degree":14,"arcmin":49,"nakshatra_index":17,"navamsa":5,"drekkana":2,"house_from_lagna":3,"dignity_th":null},{"key":"moon","total_arcmin":8350,"rasi_index":4,"degree":19,"arcmin":10,"nakshatra_index":11,"navamsa":6,"drekkana":2,"house_from_lagna":12,"dignity_th":null},{"key":"mars","total_arcmin":7678,"rasi_index":4,"degree":7,"arcmin":58,"nakshatra_index":10,"navamsa":3,"drekkana":1,"house_from_lagna":12,"dignity_th":"มหาจักร"},{"key":"mercury","total_arcmin":12733,"rasi_index":7,"degree":2,"arcmin":13,"nakshatra_index":16,"navamsa":1,"drekkana":1,"house_from_lagna":3,"dignity_th":null},{"key":"jupiter","total_arcmin":7468,"rasi_index":4,"degree":4,"arcmin":28,"nakshatra_index":10,"navamsa":2,"drekkana":1,"house_from_lagna":12,"dignity_th":null},{"key":"venus","total_arcmin":11408,"rasi_index":6,"degree":10,"arcmin":8,"nakshatra_index":15,"navamsa":4,"drekkana":2,"house_from_lagna":2,"dignity_th":"เกษตร"},{"key":"saturn","total_arcmin":20238,"rasi_index":11,"degree":7,"arcmin":18,"nakshatra_index":26,"navamsa":3,"drekkana":1,"house_from_lagna":7,"dignity_th":null},{"key":"rahu","total_arcmin":17968,"rasi_index":9,"degree":29,"arcmin":28,"nakshatra_index":23,"navamsa":9,"drekkana":3,"house_from_lagna":5,"dignity_th":"มหาจักร"},{"key":"ketu","total_arcmin":11071,"rasi_index":6,"degree":4,"arcmin":31,"nakshatra_index":14,"navamsa":2,"drekkana":1,"house_from_lagna":2,"dignity_th":null},{"key":"uranus","total_arcmin":2868,"rasi_index":1,"degree":17,"arcmin":48,"nakshatra_index":4,"navamsa":6,"drekkana":2,"house_from_lagna":9,"dignity_th":null}]},
+  "2027-01-01T00:00:00": {"chula_sakarat":1388,"horakhun":507240,"suratin":260,"kammajaphon":207511,"masaken":17176,"avoman":683,"tithi":22,"vara":6,"uchaphon":2426.0,"manat_power":16820113,"lagna_total_arcmin":10947,"lagna_nakshatra_index":14,"planets":[{"key":"sun","total_arcmin":15326,"rasi_index":8,"degree":15,"arcmin":26,"nakshatra_index":20,"navamsa":5,"drekkana":2,"house_from_lagna":3,"dignity_th":null},{"key":"moon","total_arcmin":10535,"rasi_index":5,"degree":25,"arcmin":35,"nakshatra_index":14,"navamsa":8,"drekkana":3,"house_from_lagna":12,"dignity_th":"ราชาโชค"},{"key":"mars","total_arcmin":8260,"rasi_index":4,"degree":17,"arcmin":40,"nakshatra_index":11,"navamsa":6,"drekkana":2,"house_from_lagna":11,"dignity_th":"มหาจักร"},{"key":"mercury","total_arcmin":15866,"rasi_index":8,"degree":24,"arcmin":26,"nakshatra_index":20,"navamsa":8,"drekkana":3,"house_from_lagna":3,"dignity_th":"ประ"},{"key":"jupiter","total_arcmin":7458,"rasi_index":4,"degree":4,"arcmin":18,"nakshatra_index":10,"navamsa":2,"drekkana":1,"house_from_lagna":11,"dignity_th":null},{"key":"venus","total_arcmin":12525,"rasi_index":6,"degree":28,"arcmin":45,"nakshatra_index":16,"navamsa":9,"drekkana":3,"house_from_lagna":1,"dignity_th":"เกษตร"},{"key":"saturn","total_arcmin":20275,"rasi_index":11,"degree":7,"arcmin":55,"nakshatra_index":26,"navamsa":3,"drekkana":1,"house_from_lagna":6,"dignity_th":null},{"key":"rahu","total_arcmin":17873,"rasi_index":9,"degree":27,"arcmin":53,"nakshatra_index":23,"navamsa":9,"drekkana":3,"house_from_lagna":4,"dignity_th":"มหาจักร"},{"key":"ketu","total_arcmin":10117,"rasi_index":5,"degree":18,"arcmin":37,"nakshatra_index":13,"navamsa":6,"drekkana":2,"house_from_lagna":12,"dignity_th":null},{"key":"uranus","total_arcmin":2838,"rasi_index":1,"degree":17,"arcmin":18,"nakshatra_index":4,"navamsa":6,"drekkana":2,"house_from_lagna":8,"dignity_th":null}]},
+  "2026-04-16T12:00:00": {"chula_sakarat":1387,"horakhun":506980,"suratin":365,"kammajaphon":292118,"masaken":17167,"avoman":251,"tithi":29,"vara":5,"uchaphon":2166.5,"manat_power":16804767,"lagna_total_arcmin":6600,"lagna_nakshatra_index":9,"planets":[{"key":"sun","total_arcmin":120,"rasi_index":0,"degree":2,"arcmin":0,"nakshatra_index":1,"navamsa":1,"drekkana":1,"house_from_lagna":10,"dignity_th":"อุจจ์"},{"key":"moon","total_arcmin":20816,"rasi_index":11,"degree":16,"arcmin":56,"nakshatra_index":27,"navamsa":6,"drekkana":2,"house_from_lagna":9,"dignity_th":null},{"key":"mars","total_arcmin":20431,"rasi_index":11,"degree":10,"arcmin":31,"nakshatra_index":26,"navamsa":4,"drekkana":2,"house_from_lagna":9,"dignity_th":null},{"key":"mercury","total_arcmin":20737,"rasi_index":11,"degree":15,"arcmin":37,"nakshatra_index":26,"navamsa":5,"drekkana":2,"house_from_lagna":9,"dignity_th":"ประ/นิจ"},{"key":"jupiter","total_arcmin":4995,"rasi_index":2,"degree":23,"arcmin":15,"nakshatra_index":7,"navamsa":7,"drekkana":3,"house_from_lagna":12,"dignity_th":"ประ"},{"key":"venus","total_arcmin":1385,"rasi_index":0,"degree":23,"arcmin":5,"nakshatra_index":2,"navamsa":7,"drekkana":3,"house_from_lagna":10,"dignity_th":"ประ"},{"key":"saturn","total_arcmin":20272,"rasi_index":11,"degree":7,"arcmin":52,"nakshatra_index":26,"navamsa":3,"drekkana":1,"house_from_lagna":9,"dignity_th":null},{"key":"rahu","total_arcmin":18698,"rasi_index":10,"degree":11,"arcmin":38,"nakshatra_index":24,"navamsa":4,"drekkana":2,"house_from_lagna":8,"dignity_th":"เกษตร"},{"key":"ketu","total_arcmin":18388,"rasi_index":10,"degree":6,"arcmin":28,"nakshatra_index":23,"navamsa":2,"drekkana":1,"house_from_lagna":8,"dignity_th":null},{"key":"uranus","total_arcmin":2631,"rasi_index":1,"degree":13,"arcmin":51,"nakshatra_index":4,"navamsa":5,"drekkana":2,"house_from_lagna":11,"dignity_th":null}]}
+};
+</script>
+
+<script type="module">
+import * as THREE from "three";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+window.__SY_READY = true;
+
+const DAY_MS = 86400000;
+const PLANETS = [
+  { key: "sun",     th: "อาทิตย์",   en: "Sun",     color: 0xffd35a, radius: 1.00, size: 1.5 },
+  { key: "moon",    th: "จันทร์",    en: "Moon",    color: 0xdfe9ff, radius: 1.06, size: 1.2 },
+  { key: "mercury", th: "พุธ",       en: "Mercury", color: 0x8fd8b6, radius: 1.16, size: 0.62 },
+  { key: "venus",   th: "ศุกร์",     en: "Venus",   color: 0xfff0c9, radius: 1.28, size: 0.86 },
+  { key: "mars",    th: "อังคาร",    en: "Mars",    color: 0xff6a4d, radius: 1.42, size: 0.8 },
+  { key: "jupiter", th: "พฤหัสบดี",  en: "Jupiter", color: 0xffcf9e, radius: 1.66, size: 1.15 },
+  { key: "saturn",  th: "เสาร์",     en: "Saturn",  color: 0xc9b48a, radius: 1.88, size: 1.05 },
+  { key: "uranus",  th: "มฤตยู",    en: "Uranus",  color: 0x7fd6ff, radius: 2.10, size: 0.8 },
+  { key: "rahu",    th: "ราหู",      en: "Rahu",    color: 0x8a8fa3, radius: 2.30, size: 0.72 },
+  { key: "ketu",    th: "เกตุ",      en: "Ketu",    color: 0xb87fd6, radius: 2.48, size: 0.72 },
+];
+
+const state = {
+  tMs: Date.UTC(2026, 11, 2, 0, 0, 0),
+  daysPerSec: 1,
+  reverse: false,
+  playing: true,
+  standard: "clock_as_given",
+  latitude: 13.7563,
+  longitude: 100.5018,
+  showTrails: true,
+  showApogee: true,
+  showHouses: true,
+  showNak: true,
+  selected: "moon",
+  chart: null,
+};
+
+/* ---------- three.js scene ---------- */
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x05060a);
+scene.fog = null;
+const camera = new THREE.PerspectiveCamera(44, innerWidth / innerHeight, 0.1, 400);
+/* camera below the ecliptic: longitude then increases counter-clockwise on screen, which is how a
+   Thai/Western dial is drawn. Geometry stays in the treatise's own arcmin convention. */
+camera.position.set(0, -5.6, 7.8);
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+document.body.appendChild(renderer.domElement);
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.dampingFactor = 0.06;
+controls.minDistance = 1.4;
+controls.maxDistance = 40;
+controls.maxPolarAngle = Math.PI * 0.99;
+controls.target.set(0, 0, 0);
+
+scene.add(new THREE.AmbientLight(0x5a6a80, 0.8));
+const sunLight = new THREE.PointLight(0xfff0d0, 2.2, 0, 1.6);
+sunLight.position.set(0, 0, 0);
+scene.add(sunLight);
+
+/* starfield */
+{
+  const N = 2400, pos = new Float32Array(N * 3), col = new Float32Array(N * 3);
+  for (let i = 0; i < N; i++) {
+    const r = 70 + Math.random() * 90, th = Math.random() * Math.PI * 2, ph = Math.acos(2 * Math.random() - 1);
+    pos[i * 3] = r * Math.sin(ph) * Math.cos(th);
+    pos[i * 3 + 1] = r * Math.cos(ph) * 0.7;
+    pos[i * 3 + 2] = r * Math.sin(ph) * Math.sin(th);
+    const c = new THREE.Color().setHSL(0.55 + Math.random() * 0.1, 0.35, 0.35 + Math.random() * 0.4);
+    col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b;
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+  g.setAttribute("color", new THREE.BufferAttribute(col, 3));
+  scene.add(new THREE.Points(g, new THREE.PointsMaterial({ size: 0.55, vertexColors: true, sizeAttenuation: true, transparent: true, opacity: 0.85 })));
+}
+
+const R_ZODIAC = 2.66, R_NAK = 2.56;
+const ringMat = (color, opacity = 1, dashed = false) => new THREE.LineBasicMaterial(
+  dashed ? { color, transparent: true, opacity, color2: color } : { color, transparent: true, opacity });
+
+function circleLine(radius, color, opacity, segments = 256, y = 0) {
+  const pts = [];
+  for (let i = 0; i <= segments; i++) {
+    const a = (i / segments) * Math.PI * 2;
+    pts.push(new THREE.Vector3(Math.cos(a) * radius, y, Math.sin(a) * radius));
+  }
+  const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), ringMat(color, opacity));
+  return line;
+}
+
+/* ecliptic ring (0 Aries = +X, increasing counter-clockwise seen from +Y) */
+scene.add(circleLine(R_ZODIAC, 0x2a5f6a, 0.85));
+scene.add(circleLine(R_NAK, 0x1b3340, 0.5));
+
+/* 12 rasi sector divisions + labels */
+const labelGroup = new THREE.Group();
+scene.add(labelGroup);
+function textSprite(text, { color = "#dbe6f5", size = 22, weight = "500", bg = null, pad = 8 } = {}) {
+  const c = document.createElement("canvas");
+  const ctx = c.getContext("2d");
+  const font = `${weight} ${size}px "Segoe UI","Leelawadee UI",Tahoma,sans-serif`;
+  ctx.font = font;
+  const w = Math.ceil(ctx.measureText(text).width) + pad * 2;
+  const h = Math.ceil(size * 1.45) + pad;
+  c.width = Math.min(w, 1024); c.height = h;
+  if (bg) { ctx.fillStyle = bg; ctx.fillRect(0, 0, c.width, c.height); }
+  ctx.font = font; ctx.fillStyle = color; ctx.textBaseline = "middle"; ctx.textAlign = "center";
+  ctx.fillText(text, c.width / 2, c.height / 2);
+  const tex = new THREE.CanvasTexture(c);
+  tex.anisotropy = 4; tex.needsUpdate = true;
+  const spr = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false }));
+  const scale = 0.0031;
+  spr.scale.set(c.width * scale, c.height * scale, 1);
+  spr.userData.redraw = (next, nextColor) => {
+    ctx.clearRect(0, 0, c.width, c.height);
+    if (bg) { ctx.fillStyle = bg; ctx.fillRect(0, 0, c.width, c.height); }
+    ctx.font = font; ctx.fillStyle = nextColor || color;
+    ctx.textBaseline = "middle"; ctx.textAlign = "center";
+    ctx.fillText(next, c.width / 2, c.height / 2);
+    tex.needsUpdate = true;
+  };
+  return spr;
+}
+
+for (let i = 0; i < 12; i++) {
+  const a0 = (i / 12) * Math.PI * 2;
+  const pts = [new THREE.Vector3(Math.cos(a0) * (R_ZODIAC - 0.1), 0, Math.sin(a0) * (R_ZODIAC - 0.1)),
+    new THREE.Vector3(Math.cos(a0) * (R_ZODIAC + 0.16), 0, Math.sin(a0) * (R_ZODIAC + 0.16))];
+  scene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), ringMat(0x3d7f8c, 0.75)));
+  const a = a0 + Math.PI / 12;
+  const lbl = textSprite(`${SY.RASI[i][0]} ${SY.RASI[i][1]}`, { color: "#7fb6c4", size: 19 });
+  lbl.position.set(Math.cos(a) * (R_ZODIAC + 0.42), 0, Math.sin(a) * (R_ZODIAC + 0.42));
+  labelGroup.add(lbl);
+}
+/* degree ticks every 10 degrees on the outer ring */
+for (let deg = 0; deg < 360; deg += 10) {
+  const a = (deg / 360) * Math.PI * 2;
+  const inner = R_ZODIAC - (deg % 30 === 0 ? 0.1 : 0.04);
+  scene.add(new THREE.Line(
+    new THREE.BufferGeometry().setFromPoints([
+      new THREE.Vector3(Math.cos(a) * inner, 0, Math.sin(a) * inner),
+      new THREE.Vector3(Math.cos(a) * R_ZODIAC, 0, Math.sin(a) * R_ZODIAC)]),
+    ringMat(0x295059, 0.6)));
+}
+
+/* 27 nakshatra divisions (800' each) */
+const nakGroup = new THREE.Group();
+scene.add(nakGroup);
+for (let i = 0; i < 27; i++) {
+  const a = (i / 27) * Math.PI * 2;
+  nakGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([
+    new THREE.Vector3(Math.cos(a) * (R_NAK - 0.1), 0, Math.sin(a) * (R_NAK - 0.1)),
+    new THREE.Vector3(Math.cos(a) * R_NAK, 0, Math.sin(a) * R_NAK)]),
+    ringMat(i % 9 === 0 ? 0x9a6bd0 : 0x2c4a55, i % 9 === 0 ? 0.9 : 0.55)));
+  const mid = a + Math.PI / 27;
+  const t = textSprite(String(i + 1), { color: "#5c7488", size: 13 });
+  t.position.set(Math.cos(mid) * (R_NAK - 0.07), 0, Math.sin(mid) * (R_NAK - 0.07));
+  nakGroup.add(t);
+}
+
+/* whole-sign house band (houses are rasi-based from the lagna in this system) */
+const houseGroup = new THREE.Group();
+scene.add(houseGroup);
+const houseLabels = [];
+for (let i = 0; i < 12; i++) {
+  const a0 = (i / 12) * Math.PI * 2, a1 = ((i + 1) / 12) * Math.PI * 2;
+  const pts = [];
+  for (let s = 0; s <= 24; s++) {
+    const a = a0 + (a1 - a0) * (s / 24);
+    pts.push(new THREE.Vector3(Math.cos(a) * 0.94, 0, Math.sin(a) * 0.94));
+  }
+  houseGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), ringMat(0x35c9c0, 0.28)));
+  const mid = (a0 + a1) / 2;
+  const lbl = textSprite("1", { color: "#2f6f6a", size: 20 });
+  lbl.position.set(Math.cos(mid) * 0.87, 0, Math.sin(mid) * 0.87);
+  houseGroup.add(lbl); houseLabels.push(lbl);
+}
+
+/* central body: the geocentric origin */
+const earthMesh = new THREE.Mesh(new THREE.SphereGeometry(0.085, 32, 32),
+  new THREE.MeshStandardMaterial({ color: 0x2b4a66, emissive: 0x0b1e2e, roughness: 0.6 }));
+scene.add(earthMesh);
+const earthLbl = textSprite("โลก (geocentric)", { color: "#5f7d96", size: 15 });
+earthLbl.position.set(0, 0.19, 0);
+scene.add(earthLbl);
+
+/* planets */
+const bodies = PLANETS.map((cfg) => {
+  const group = new THREE.Group();
+  const mesh = new THREE.Mesh(new THREE.SphereGeometry(cfg.size * 0.05, 28, 28),
+    new THREE.MeshStandardMaterial({ color: cfg.color, emissive: cfg.color, emissiveIntensity: 0.7, roughness: 0.45 }));
+  group.add(mesh);
+
+  /* glow */
+  const glowCanvas = document.createElement("canvas");
+  glowCanvas.width = glowCanvas.height = 96;
+  const g = glowCanvas.getContext("2d");
+  const c = new THREE.Color(cfg.color);
+  const grad = g.createRadialGradient(48, 48, 0, 48, 48, 48);
+  grad.addColorStop(0, `rgba(${(c.r * 255) | 0},${(c.g * 255) | 0},${(c.b * 255) | 0},0.5)`);
+  grad.addColorStop(0.45, `rgba(${(c.r * 255) | 0},${(c.g * 255) | 0},${(c.b * 255) | 0},0.16)`);
+  grad.addColorStop(1, "rgba(0,0,0,0)");
+  g.fillStyle = grad;
+  g.fillRect(0, 0, 96, 96);
+  const glowTex = new THREE.CanvasTexture(glowCanvas);
+  const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+  glow.scale.setScalar(cfg.size * 0.34);
+  group.add(glow);
+
+  const label = textSprite(cfg.th, { color: "#" + new THREE.Color(cfg.color).getHexString(), size: 19 });
+  label.position.y = cfg.size * 0.1;
+  group.add(label);
+
+  /* own orbit circle - in the scene, not the group (the group moves with the planet) */
+  scene.add(circleLine(cfg.radius, cfg.color, 0.16));
+
+  /* invisible-but-raycastable hit sphere so the tiny planet is still clickable */
+  const hit = new THREE.Mesh(new THREE.SphereGeometry(Math.max(0.055, cfg.size * 0.075), 12, 12),
+    new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false }));
+  hit.userData.key = cfg.key;
+  group.add(hit);
+
+  /* spoke from centre to body */
+  const spokeGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]);
+  const spoke = new THREE.Line(spokeGeo, ringMat(cfg.color, 0.34));
+  scene.add(spoke);
+
+  /* trail: contiguous, oldest-first, capped */
+  const TRAIL_MAX = 900;
+  const trailPos = new Float32Array(TRAIL_MAX * 3);
+  const trailGeo = new THREE.BufferGeometry();
+  trailGeo.setAttribute("position", new THREE.BufferAttribute(trailPos, 3));
+  trailGeo.setDrawRange(0, 0);
+  const trail = new THREE.Line(trailGeo, new THREE.LineBasicMaterial({ color: cfg.color, transparent: true, opacity: 0.42 }));
+  scene.add(trail);
+
+  /* mean-position ghost (used for the Moon apogee demo) */
+  const ghost = new THREE.Mesh(new THREE.SphereGeometry(cfg.size * 0.032, 16, 16),
+    new THREE.MeshBasicMaterial({ color: cfg.color, transparent: true, opacity: 0.35, wireframe: true }));
+  ghost.visible = false;
+  scene.add(ghost);
+  const arcGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()]);
+  const arc = new THREE.Line(arcGeo, ringMat(cfg.color, 0.85));
+  arc.visible = false;
+  scene.add(arc);
+  const arcLabel = textSprite("", { color: "#e9b44c", size: 15 });
+  arcLabel.visible = false;
+  scene.add(arcLabel);
+
+  scene.add(group);
+  return { ...cfg, group, mesh, hit, glow, label, spoke, trail, trailPos, trailPts: [], ghost, arc, arcLabel };
+});
+
+/* lagna marker */
+const lagnaGroup = new THREE.Group();
+scene.add(lagnaGroup);
+{
+  const pts = [new THREE.Vector3(0, 0, 0), new THREE.Vector3(R_ZODIAC + 0.22, 0, 0)];
+  lagnaGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), ringMat(0xe9b44c, 0.9)));
+  const tri = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.14, 3),
+    new THREE.MeshBasicMaterial({ color: 0xe9b44c }));
+  tri.rotation.z = -Math.PI / 2;
+  tri.position.set(R_ZODIAC + 0.22, 0, 0);
+  lagnaGroup.add(tri);
+}
+const lagnaLabel = textSprite("ลัคนา", { color: "#e9b44c", size: 18, bg: "rgba(5,6,10,.55)" });
+scene.add(lagnaLabel);
+
+/* ---------- helpers ---------- */
+const lonToAngle = (arcmin) => (arcmin / 21600) * Math.PI * 2;
+const posAt = (arcmin, radius, y = 0) => {
+  const a = lonToAngle(arcmin);
+  return new THREE.Vector3(Math.cos(a) * radius, y, Math.sin(a) * radius);
+};
+
+/* ---------- UI wiring ---------- */
+const $ = (id) => document.getElementById(id);
+const dateInput = $("dateInput"), clockEl = $("clock");
+const fmtInput = (ms) => {
+  const d = new Date(ms);
+  const p = (n, w = 2) => String(n).padStart(w, "0");
+  return `${d.getUTCFullYear()}-${p(d.getUTCMonth() + 1)}-${p(d.getUTCDate())}T${p(d.getUTCHours())}:${p(d.getUTCMinutes())}:${p(d.getUTCSeconds())}`;
+};
+dateInput.value = fmtInput(state.tMs);
+dateInput.addEventListener("input", () => {
+  const v = new Date(dateInput.value + "Z");
+  if (!isNaN(v)) { state.tMs = +v; clearTrails(); }
+});
+/* "Now" = the viewer's own wall clock, re-used exactly as a clock_as_given timestamp would be */
+$("nowBtn").onclick = () => {
+  const d0 = new Date();
+  state.tMs = Date.UTC(d0.getFullYear(), d0.getMonth(), d0.getDate(),
+    d0.getHours(), d0.getMinutes(), d0.getSeconds(), d0.getMilliseconds());
+  clearTrails();
+  dateInput.value = fmtInput(state.tMs);
+};
+$("playBtn").onclick = (e) => { state.playing = !state.playing; e.target.textContent = state.playing ? "Pause" : "Play"; e.target.classList.toggle("on", state.playing); };
+$("reverseBtn").onclick = (e) => { state.reverse = !state.reverse; e.target.classList.toggle("on", state.reverse); clearTrails(); };
+$("standard").onchange = (e) => { state.standard = e.target.value; refresh(); };
+$("lat").oninput = (e) => { state.latitude = parseFloat(e.target.value) || 0; refresh(); };
+$("lon").oninput = (e) => { state.longitude = parseFloat(e.target.value) || 0; refresh(); };
+document.querySelectorAll("[data-dps]").forEach((b) => {
+  b.onclick = () => {
+    state.daysPerSec = parseFloat(b.dataset.dps);
+    document.querySelectorAll("[data-dps]").forEach((x) => x.classList.toggle("on", x === b));
+  };
+});
+$("trailBtn").onclick = (e) => { state.showTrails = !state.showTrails; e.target.classList.toggle("on", state.showTrails); clearTrails(); };
+$("apogeeBtn").onclick = (e) => { state.showApogee = !state.showApogee; e.target.classList.toggle("on", state.showApogee); };
+$("housesBtn").onclick = (e) => { state.showHouses = !state.showHouses; houseGroup.visible = state.showHouses; e.target.classList.toggle("on", state.showHouses); };
+$("nakBtn").onclick = (e) => { state.showNak = !state.showNak; nakGroup.visible = state.showNak; e.target.classList.toggle("on", state.showNak); };
+
+/* golden-instant buttons */
+const gWrap = $("goldenBtns");
+Object.keys(GOLDEN).forEach((iso, i) => {
+  const b = document.createElement("button");
+  const [d, t] = iso.split("T");
+  b.textContent = `${d.slice(5)} ${t.slice(0, 5)}`;
+  b.title = "jump to a golden reference instant used by the parity self-test";
+  b.onclick = () => {
+    state.tMs = new Date(iso + "Z").getTime();
+    state.standard = "clock_as_given"; $("standard").value = "clock_as_given";
+    dateInput.value = fmtInput(state.tMs);
+    clearTrails(); refresh(); runSelfTest();
+  };
+  gWrap.appendChild(b);
+});
+
+/* select by click (hit spheres are bigger than the planets, so the tiny ones are still clickable) */
+const ray = new THREE.Raycaster(), mouse = new THREE.Vector2();
+let follow = null;
+const pickKey = (ev) => {
+  mouse.x = (ev.clientX / innerWidth) * 2 - 1;
+  mouse.y = -(ev.clientY / innerHeight) * 2 + 1;
+  ray.setFromCamera(mouse, camera);
+  const hit = ray.intersectObjects(bodies.map((b) => b.hit), false)[0];
+  return hit ? hit.object.userData.key : null;
+};
+renderer.domElement.addEventListener("click", (ev) => {
+  const key = pickKey(ev);
+  if (key) { state.selected = key; follow = null; renderTable(); }
+});
+renderer.domElement.addEventListener("dblclick", (ev) => {
+  const key = pickKey(ev);
+  follow = key ? bodies.find((b) => b.key === key) : null;
+});
+
+function clearTrails() { bodies.forEach((b) => { b.trailPts.length = 0; b.trail.geometry.setDrawRange(0, 0); }); }
+
+/* Build the table rows once, then only write the text nodes - no per-frame DOM churn. */
+const tbody = document.querySelector("#ptable tbody");
+const rows = {};
+for (const cfg of PLANETS) {
+  const tr = document.createElement("tr");
+  tr.dataset.key = cfg.key;
+  const cells = {};
+  for (const col of ["name", "rasi", "deg", "arc", "nak", "nv", "house"]) {
+    const td = document.createElement("td");
+    if (col === "deg" || col === "arc" || col === "nv" || col === "house") td.className = "num";
+    cells[col] = td;
+    tr.appendChild(td);
+  }
+  cells.name.innerHTML = `<span class="dot" style="color:#${cfg.color.toString(16).padStart(6, "0")}"></span>`
+    + `<span class="nm"></span>`;
+  cells.rasi.innerHTML = '<span class="rs"></span><span class="rt"></span>';
+  tr.onclick = () => { state.selected = cfg.key; renderTable(); };
+  tbody.appendChild(tr);
+  rows[cfg.key] = { tr, cells };
+}
+
+function renderTable() {
+  const c = state.chart;
+  if (!c) return;
+  for (const p of c.planets) {
+    const { tr, cells } = rows[p.key];
+    tr.classList.toggle("sel", p.key === state.selected);
+    cells.name.querySelector(".nm").textContent = `${p.nameTh} ${p.nameEn}`;
+    cells.rasi.querySelector(".rs").textContent = p.rasiTh;
+    cells.rasi.querySelector(".rt").innerHTML = p.retrograde ? ' <span class="retro">R</span>' : "";
+    cells.deg.textContent = p.degree;
+    cells.arc.textContent = p.arcmin;
+    cells.nak.textContent = `${p.nakshatraIndex} ${p.nakshatraTh}`;
+    cells.nv.textContent = p.navamsa;
+    cells.house.textContent = p.houseFromLagna;
+    tr.title = `${p.nameTh} / ${p.nameEn}\n${p.formatted}\nnakshatra ${p.nakshatraIndex} ${p.nakshatraTh} (${p.roekGroupTh})`
+      + `\nnavamsa ${p.navamsa} / drekkana ${p.drekkana}\ndignity: ${p.dignityTh || "-"} `
+      + `\nhouse from lagna: ${p.houseFromLagna}`;
+  }
+  const cal = [
+    ["จ.ศ. / Chula Sakarat", c.chulaSakarat],
+    ["พ.พุทธศักราช / Buddhist era", c.buddhistEra],
+    ["วัน / weekday", c.varaTh],
+    ["หรคุณ / horakhun", c.horakhun.toLocaleString()],
+    ["มาสเกณฑ์ / masaken", c.masaken.toLocaleString()],
+    ["อวapatan / avoman", c.avoman],
+    ["ดิถี / tithi", `${c.tithi} ${c.lunarPhaseTh}`],
+    ["อุจเฉฑร / uchaphon", c.uchaphon],
+    ["ลัคนา / anto-nata lagna", c.lagna.formatted],
+  ];
+  const calEl = $("cal");
+  if (calEl.childElementCount !== cal.length) {
+    calEl.innerHTML = cal.map(() => "<div><b></b><span></span></div>").join("");
+  }
+  cal.forEach(([k, v], i) => {
+    const cell = calEl.children[i];
+    cell.querySelector("b").textContent = v;
+    cell.querySelector("span").textContent = k;
+  });
+  clockEl.textContent = `${state.standard} · ${c.ephemerisIso} UTC+06:42 · `
+    + `Sun ${c.planets[0].formatted} · Moon ${c.planets[1].formatted} · Lagna ${c.lagna.formatted}`;
+}
+
+/* ---------- parity self-test against the Actor's golden charts ---------- */
+function runSelfTest() {
+  const el = $("selftest");
+  let positions = 0, mism = 0, calMism = 0;
+  const bad = [];
+  for (const [iso, g] of Object.entries(GOLDEN)) {
+    const parts = { y: +iso.slice(0, 4), mo: +iso.slice(5, 7), d: +iso.slice(8, 10),
+      hh: +iso.slice(11, 13), mm: +iso.slice(14, 16), ss: +iso.slice(17, 19), ms: 0 };
+    const c = SY.computeChart(parts, { timeStandard: "clock_as_given", latitude: 13.7563, longitude: 100.5018 });
+    const keys = [["chulaSakarat", "chula_sakarat"], ["horakhun", "horakhun"], ["suratin", "suratin"],
+      ["kammajaphon", "kammajaphon"], ["masaken", "masaken"], ["avoman", "avoman"], ["tithi", "tithi"],
+      ["vara", "vara"], ["manatPower", "manat_power"]];
+    for (const [js, gold] of keys) if (c[js] !== g[gold]) { calMism++; bad.push(`${iso} ${js} ${c[js]} != ${g[gold]}`); }
+    if (Math.abs(c.uchaphon - g.uchaphon) > 1e-9) { calMism++; bad.push(`${iso} uchaphon ${c.uchaphon} != ${g.uchaphon}`); }
+    if (c.lagna.totalArcmin !== g.lagna_total_arcmin) { calMism++; bad.push(`${iso} lagna ${c.lagna.totalArcmin} != ${g.lagna_total_arcmin}`); }
+    if (c.lagna.nakshatraIndex !== g.lagna_nakshatra_index) { calMism++; bad.push(`${iso} lagna nak`); }
+    for (const gp of g.planets) {
+      positions++;
+      const p = c.planets.find((x) => x.key === gp.key);
+      if (!p || p.totalArcmin !== gp.total_arcmin || p.nakshatraIndex !== gp.nakshatra_index
+        || p.navamsa !== gp.navamsa || p.drekkana !== gp.drekkana
+        || p.houseFromLagna !== gp.house_from_lagna || (p.dignityTh || null) !== (gp.dignity_th || null)) {
+        mism++;
+        bad.push(`${iso} ${gp.key}: ${p && p.totalArcmin} != ${gp.total_arcmin}`);
+      }
+    }
+  }
+  const ok = mism === 0 && calMism === 0;
+  el.className = ok ? "ok" : "bad";
+  el.textContent = `${ok ? "PASS" : "FAIL"} - JS port vs Python engine: ${positions} planet positions`
+    + ` (${positions - mism} exact), calendar+lagna ${calMism === 0 ? "exact" : calMism + " mismatched"}`
+    + (ok ? "" : ` | ${bad.slice(0, 3).join(" ; ")}`);
+  return { ok, positions, mism, calMism, bad };
+}
+$("testBtn").onclick = runSelfTest;
+
+/* ---------- scene update + animation ---------- */
+const centerV = new THREE.Vector3(0, 0, 0);
+const lastHouseLabel = Array(12).fill(null);
+let lastLagnaLabel = "", lastApogeeLabel = "";
+
+function updateScene(c, dtMs) {
+  for (const b of bodies) {
+    const p = c.planets.find((x) => x.key === b.key);
+    const pos = posAt(p.totalArcmin, b.radius);
+    b.group.position.copy(pos);
+    b.mesh.rotation.y += 0.012;
+    b.spoke.geometry.setFromPoints([centerV, pos]);
+    const isSel = b.key === state.selected;
+    b.mesh.scale.setScalar(isSel ? 1.6 : 1);
+    b.label.material.opacity = isSel ? 1 : 0.8;
+
+    /* trail - keep the arc on the body's own ring, resampled in wall time */
+    if (state.showTrails) {
+      const pts = b.trailPts;
+      const lastPt = pts[pts.length - 1];
+      if (!lastPt || lastPt.distanceTo(pos) > 0.004) {
+        pts.push(pos.clone());
+        if (pts.length > 420) pts.shift();
+      }
+      const arr = b.trailPos;
+      for (let i = 0; i < pts.length; i++) {
+        arr[i * 3] = pts[i].x; arr[i * 3 + 1] = pts[i].y; arr[i * 3 + 2] = pts[i].z;
+      }
+      b.trail.geometry.attributes.position.needsUpdate = true;
+      b.trail.geometry.setDrawRange(0, pts.length);
+      b.trail.geometry.computeBoundingSphere();
+    }
+    b.trail.visible = state.showTrails;
+
+    /* Moon apogee step: mean position (ghost) + the correction that was subtracted */
+    if (b.key === "moon") {
+      const on = state.showApogee;
+      b.ghost.visible = b.arc.visible = b.arcLabel.visible = on;
+      if (on) {
+        b.ghost.position.copy(posAt(c.meanMoon, b.radius));
+        const from = c.meanMoon, to = p.totalArcmin;
+        let span = to - from;
+        if (span > 10800) span -= 21600;
+        if (span < -10800) span += 21600;
+        const pts = [];
+        for (let s = 0; s <= 24; s++) pts.push(posAt(from + (span * s) / 24, b.radius));
+        b.arc.geometry.setFromPoints(pts);
+        const mid = posAt(from + span / 2, b.radius + 0.11);
+        b.arcLabel.position.copy(mid);
+        const txt = `uchaphon ${c.moonChaya}' (${(c.moonChaya / 60).toFixed(2)} deg) - subtracted`;
+        if (txt !== lastApogeeLabel) { b.arcLabel.userData.redraw(txt, "#e9b44c"); lastApogeeLabel = txt; }
+      }
+    }
+  }
+
+  /* whole-sign houses counted from the lagna (this system's houses are rasi based) */
+  for (let i = 0; i < 12; i++) {
+    const house = ((i - c.lagna.rasiIndex) % 12 + 12) % 12 + 1;
+    if (lastHouseLabel[i] !== house) {
+      houseLabels[i].userData.redraw(String(house), house === 1 ? "#e9b44c" : "#3f8c86");
+      lastHouseLabel[i] = house;
+    }
+  }
+  houseGroup.visible = state.showHouses;
+
+  lagnaGroup.rotation.y = -lonToAngle(c.lagna.totalArcmin);
+  const lp = posAt(c.lagna.totalArcmin, R_ZODIAC + 0.52);
+  lagnaLabel.position.set(lp.x, 0.08, lp.z);
+  const lt = `lagna ${c.lagna.formatted} · ${c.lagna.nakshatraTh}`;
+  if (lt !== lastLagnaLabel) { lagnaLabel.userData.redraw(lt, "#e9b44c"); lastLagnaLabel = lt; }
+
+  if (follow) controls.target.lerp(follow.group.position, 0.14);
+  else controls.target.lerp(centerV, 0.05);
+}
+
+function currentChart() {
+  return SY.computeChart(SY.partsFromMs(state.tMs), {
+    timeStandard: state.standard, latitude: state.latitude, longitude: state.longitude,
+    adjustLocalLongitude: true,
+  });
+}
+
+/* Astronomical retrograde = longitude decreases as TRUE time moves forward. Computed from a second
+   chart half a day later, so the marker is the system's own answer, not a visual guess. */
+function withRetrograde(c) {
+  const fwd = SY.computeChart(SY.partsFromMs(state.tMs + 0.5 * DAY_MS), {
+    timeStandard: state.standard, latitude: state.latitude, longitude: state.longitude,
+    adjustLocalLongitude: true,
+  });
+  c.planets.forEach((p) => {
+    const q = fwd.planets.find((x) => x.key === p.key);
+    let d = q.totalArcmin - p.totalArcmin;
+    if (d > 10800) d -= 21600;
+    if (d < -10800) d += 21600;
+    p.retrograde = d < 0;
+  });
+  return c;
+}
+
+function refresh() {
+  state.chart = withRetrograde(currentChart());
+  renderTable();
+}
+
+let last = performance.now();
+let inputSyncAcc = 0;
+function tick(now) {
+  const dt = Math.min((now - last) / 1000, 0.25);
+  last = now;
+  if (state.playing) {
+    state.tMs += (state.reverse ? -1 : 1) * state.daysPerSec * DAY_MS * dt;
+    inputSyncAcc += dt;
+    if (inputSyncAcc > 0.15) { inputSyncAcc = 0; dateInput.value = fmtInput(state.tMs); }
+  }
+  refresh();
+  updateScene(state.chart, dt);
+  controls.update();
+  renderer.render(scene, camera);
+  requestAnimationFrame(tick);
+}
+
+addEventListener("resize", () => {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+
+refresh();
+runSelfTest();
+requestAnimationFrame(tick);
+</script>
+</body>
+</html>
