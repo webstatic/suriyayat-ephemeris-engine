@@ -10,7 +10,7 @@
 ## Identity
 
 - Apify Actor slug: `mycelia/suriyayat-ephemeris-engine`
-- Apify Actor ID: `d86JofiRVG9mj1lHy` (version `0.1`, build `latest` = `0.1.1`)
+- Apify Actor ID: `d86JofiRVG9mj1lHy` (version `0.1`, build `latest` = `0.1.2`)
 - Listing: https://apify.com/mycelia/suriyayat-ephemeris-engine
 - LLM-native listing (append `.md`): https://apify.com/mycelia/suriyayat-ephemeris-engine.md
 - MCP endpoint (add to any agent): `https://mcp.apify.com/?tools=mycelia/suriyayat-ephemeris-engine`
