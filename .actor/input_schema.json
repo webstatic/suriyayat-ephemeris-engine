@@ -1,0 +1,49 @@
+{
+  "title": "Suriyayat Thai Ephemeris & Planetary Positions Input",
+  "description": "Compute deterministic Siamese Suriyayat (คัมภีร์สุริยยาตร์ & พระมานัตต์) planetary positions, Lagna ascendant, Navamsa, 27 Nakshatras, and classical dignities for one or more ISO-8601 timestamps.",
+  "type": "object",
+  "schemaVersion": 1,
+  "properties": {
+    "timestamps": {
+      "title": "Timestamps (ISO-8601 or 'now')",
+      "type": "array",
+      "description": "List of ISO-8601 date-time strings (e.g. '2026-12-02T06:00:00+07:00') or 'now'. Naive strings assume +07:00 Thailand Standard Time unless timeStandard is 'clock_as_given'.",
+      "editor": "stringList",
+      "prefill": [
+        "2026-12-02T06:00:00+07:00",
+        "2026-04-14T10:42:36+07:00"
+      ],
+      "default": [
+        "2026-12-02T06:00:00+07:00"
+      ]
+    },
+    "latitude": {
+      "title": "Observer Latitude",
+      "type": "number",
+      "description": "Geographic latitude in decimal degrees (-90 to 90; default 13.7563 Bangkok).",
+      "default": 13.7563
+    },
+    "longitude": {
+      "title": "Observer Longitude",
+      "type": "number",
+      "description": "Geographic longitude in decimal degrees (-180 to 180; default 100.5018 Bangkok). Used for local solar ascendant time when selected.",
+      "default": 100.5018
+    },
+    "timeStandard": {
+      "title": "Ephemeris Time Standard",
+      "type": "string",
+      "description": "'bangkok_utc_642' converts civil timestamps (+07:00 or UTC) to the historical Bangkok meridian (UTC+06:42) used by standard Suriyayat almanacs; 'clock_as_given' uses the wall-clock time directly without the -18 minute meridian shift.",
+      "enum": [
+        "bangkok_utc_642",
+        "clock_as_given"
+      ],
+      "default": "bangkok_utc_642"
+    },
+    "adjustLocalLongitude": {
+      "title": "Adjust Lagna Clock by Observer Longitude",
+      "type": "boolean",
+      "description": "Applies 4 minutes per degree east/west of the reference meridian when computing the Lagna ascendant.",
+      "default": true
+    }
+  }
+}
