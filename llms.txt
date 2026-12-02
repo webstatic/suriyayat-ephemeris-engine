@@ -1,0 +1,102 @@
+# Suriyayat Thai Ephemeris & Planet Positions (`mycelia/suriyayat-ephemeris-engine`)
+
+> Deterministic ephemeris for the classical Siamese **Suriyayat and Manat treatises**
+> (คัมภีร์พระสุริยยาตร์ / มานัตต์): exact positions of all **10 classical planets** (rasi, degree, arcmin),
+> the **anto nata lagna** and its 12 houses, **navamsa**, **drekkana**, the **27 nakshatras** and planetary
+> dignities, plus the calendar arithmetic the treatises run on (chula_sakarat, horakhun, masaken, avoman,
+> tithi). Pure Python, no browser, no scraping, no external ephemeris library.
+> Pay-per-event: `$1.50` per 1,000 computed charts; invalid timestamps are returned and cost `$0`.
+
+## Identity
+
+- Apify Actor slug: `mycelia/suriyayat-ephemeris-engine`
+- Apify Actor ID: `d86JofiRVG9mj1lHy` (version `0.1`, build `latest` = `0.1.1`)
+- Listing: https://apify.com/mycelia/suriyayat-ephemeris-engine
+- LLM-native listing (append `.md`): https://apify.com/mycelia/suriyayat-ephemeris-engine.md
+- MCP endpoint (add to any agent): `https://mcp.apify.com/?tools=mycelia/suriyayat-ephemeris-engine`
+- Token-free machine-readable input schema: `GET https://api.apify.com/v2/acts/mycelia~suriyayat-ephemeris-engine/builds/default`
+- Published example Tasks (one click each; append `.md` for the machine-readable rendition):
+  - Suriyayat Thai ephemeris calculator for 10 planets — <https://apify.com/mycelia/suriyayat-ephemeris-engine/examples/suriyayat-thai-planetary-ephemeris-calculator>
+  - Thai lagna and 27 nakshatra ephemeris API — <https://apify.com/mycelia/suriyayat-ephemeris-engine/examples/thai-astrology-lagna-and-27-nakshatra-api>
+  - Chula Sakarat and horakhun lunar calendar converter — <https://apify.com/mycelia/suriyayat-ephemeris-engine/examples/chula-sakarat-horakhun-lunar-calendar-converter>
+
+## What problem this solves
+
+LLMs hallucinate Thai/Siamese charts: Suriyayat is **not** Western tropical and **not** Indian Lahiri
+sidereal, so a generic astrology library returns the wrong rasi. This Actor implements the treatise
+arithmetic (day-count from ` horakhun`, `มาสเกณฑ์`, `อวมาน`, `ugendchaya` interpolation for the lunar
+apogee) so positions match published Thai ephemerides **to the arcminute**, and returns them as JSON.
+
+## Input
+
+```json
+{
+  "timestamps": ["2026-12-02T00:00:00", "2027-01-01T00:00:00", "now"],
+  "timeStandard": "bangkok_utc_642",
+  "latitude": 13.7563,
+  "longitude": 100.5018,
+  "adjustLocalLongitude": true
+}
+```
+
+- `timestamps` (array, default `["now"]`, max 2000 per run) — ISO-8601 or the literal `now`.
+- `timeStandard` — `bangkok_utc_642` (the offset Thai almanacs were published under before the 1941
+  rezone, i.e. `UTC+06:42`) **or** `clock_as_given` (the wall clock you pass, no offset applied).
+  These two modes give different positions for the same string, so say which one you used.
+- `latitude` / `longitude` — default Bangkok; used for the lagna (ascendant) only.
+- `adjustLocalLongitude` — apply the longitude-based local-time correction to the lagna (default `true`).
+
+## Verified accuracy (this is the whole point)
+
+Against the published Suriyayat & Manat reference table for 1 December B.E. 2569 (`24:00:00`, `จ.ศ. 1388`,
+`หรคุณ 507,210`), **all 10 planets match to the arcminute**, and the engine was then re-verified against a
+second, independent source — `myhora.com`'s own server-computed positions, read out of the
+`chart-*.aspx?sN=rasi,degree,arcmin` URLs its per-day pages embed:
+
+| Engine input (`clock_as_given`) | จ.ศ. | planets compared | mismatches |
+|---|---|---|---|
+| `2026-04-14T00:00:00` (Songkran, CS year boundary) | 1387 | 10 | 0 |
+| `2026-04-16T00:00:00` (Songkran-day) | 1387 | 10 | 0 |
+| `2024-03-01T00:00:00` (leap-day edge) | 1385 | 10 | 0 |
+| `2019-01-02T00:00:00` (historical) | 1380 | 10 | 0 |
+| `2026-12-02T00:00:00` (1 Dec 2569 24:00) | 1388 | 10 | 0 |
+| `2027-01-01T00:00:00` (31 Dec 2569 24:00) | 1388 | 10 | 0 |
+
+60 positions compared, 0 mismatches. Reproduce: `python scripts/suriyayat_vs_myhora.py`.
+
+## Output (42 fields per row, 10 planets each)
+
+`chula_sakarat`, `buddhist_era`, `horakhun`, `suratin`, `kammajaphon`, `masaken`, `avoman`, `tithi`,
+`lunar_phase_th`, `vara` / `vara_th`, `uchaphon`, `manat_power`, `ephemeris_time_iso`,
+`lagna_rasi_th` / `lagna_rasi_en` / `lagna_degree` / `lagna_arcmin` / `lagna_navamsa` /
+`lagna_drekkana` / `lagna_nakshatra_th` / `lagna_roek_group_th` / `lagna_formatted`, plus `planets[]`
+with per-planet `key`, `name_th`, `rasi_index`, `rasi_th`, `rasi_en`, `degree`, `arcmin`,
+`total_arcmin`, `formatted`, `navamsa`, `drekkana`, `nakshatra_index`, `nakshatra_th`,
+`nakshatra_group_th`, `house_from_lagna`, `dignity` (`moolatrikon` / `singal` / `samasa` / `neecha`) and
+`dignity_th`.
+
+## Billing semantics worth quoting
+
+- Event `chart-computed` = `$0.0015` (i.e. `$1.50` per 1,000 charts). `Actor.push_data(row)` runs **before**
+  `Actor.charge(row)`, and only for `row["valid"] == true`.
+- Invalid / unparseable timestamps are pushed to the dataset with `valid: false`, `planets: []` and
+  `error: "invalid_timestamp:..."`, and are **never charged** (`SUMMARY.invalid_free`).
+- Cloud run `YvIscj0Dv3yU8OzG9`: 11 timestamps -> `SUMMARY` `valid_charts: 10`, `charged_events: 10`,
+  `invalid_free: 1`; `chargedEventCounts` `chart-computed: 10`; 0.8441 s of compute (~77 ms per chart),
+  3,355 ms end-to-end at 1024 MB. No network fetching happens in the Actor, so cost scales with charts,
+  never with egress.
+
+## Run it
+
+```bash
+apify call mycelia/suriyayat-ephemeris-engine --input '{"timestamps":["2026-05-14T09:30:00"],"timeStandard":"clock_as_given"}'
+curl -X POST "https://api.apify.com/v2/acts/mycelia~suriyayat-ephemeris-engine/runs" \
+  -H "Authorization: Bearer $APIFY_TOKEN" -H "Content-Type: application/json" \
+  -d '{"timestamps":["2026-05-14T09:30:00"],"timeStandard":"clock_as_given"}'
+```
+
+## Not this Actor
+
+It is not a Western/tropical or modern-sidereal astrology engine and not a UI: it returns the
+**classical** Suriyayat/Manat numbers Thai almanacs publish, so its Moon will differ from a modern
+astronomy library by design.
